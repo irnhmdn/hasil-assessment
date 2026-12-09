@@ -1,0 +1,863 @@
+ <!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Hasil Ujian Siswa - SMP QLP Rabbani</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Firebase SDK (App & Firestore) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <!-- KaTeX untuk Rumus Matematika -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- Google Fonts: Inter, Amiri & Noto Naskh Arabic (Fallback Anti NO GLYPH) -->
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700;800;900&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .font-arab {
+            font-family: 'Amiri', 'Noto Naskh Arabic', 'Traditional Arabic', 'Scheherazade New', serif;
+            font-size: 1.3rem;
+            line-height: 2.25;
+            direction: rtl;
+            text-align: right;
+            unicode-bidi: isolate;
+        }
+        .font-arab p, .font-arab div {
+            margin-bottom: 0.5rem;
+        }
+        .konten-soal-html img {
+            max-height: 16rem;
+            border-radius: 1rem;
+            border: 1px solid #e2e8f0;
+            margin: 0.75rem 0;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen pb-14 antialiased text-slate-800">
+
+    <!-- ========================================================= -->
+    <!-- LAYAR 1: LOGIN SISWA (CEK HASIL UJIAN)                    -->
+    <!-- ========================================================= -->
+    <div id="layar-login" class="max-w-md mx-auto pt-10 sm:pt-14 px-4">
+        <div class="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200/80">
+            <div class="bg-gradient-to-br from-[#1e3a8a] via-blue-900 to-slate-900 p-7 sm:p-8 text-center text-white relative">
+                <div class="mx-auto w-20 h-20 bg-white rounded-full p-2 shadow-lg mb-3 flex items-center justify-center border-4 border-pink-400/40">
+                    <img src="logosmp.jpg" alt="Logo SMP QLP Rabbani" class="w-full h-full object-contain rounded-full">
+                </div>
+                <span class="inline-block bg-pink-500/20 border border-pink-300/40 text-pink-200 text-[10px] font-extrabold uppercase tracking-widest px-3 py-0.5 rounded-full mb-1.5">
+                    SMP QLP RABBANI BANDUNG
+                </span>
+                <h1 class="text-xl font-black tracking-tight">PORTAL HASIL UJIAN</h1>
+                <p class="text-blue-200 text-xs mt-1">Cek Nilai Resmi & Pembahasan Lembar Jawaban</p>
+            </div>
+
+            <div class="p-6 sm:p-7">
+                <form onsubmit="prosesLoginSiswa(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-600 uppercase tracking-wider mb-1.5">Nomor Induk Siswa (NIS)</label>
+                        <input type="text" id="inpNisSiswa" required inputmode="numeric" autocomplete="off"
+                            class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3.5 text-base font-black text-blue-950 tracking-wider outline-none focus:border-[#1e3a8a] focus:bg-white transition"
+                            placeholder="Contoh: 11111111">
+                    </div>
+
+                    <button type="submit" id="btnMasukPortal"
+                        class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-extrabold rounded-2xl px-4 py-3.5 shadow-lg shadow-blue-900/20 transition flex items-center justify-center gap-2 text-xs uppercase tracking-wider">
+                        🔍 Lihat Hasil Ujian Saya
+                    </button>
+                </form>
+
+                <div class="mt-5 pt-4 border-t border-slate-100 text-center">
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        Hanya ujian yang telah dirilis oleh guru/panitia yang akan tampil pada portal ini.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- LAYAR 2: DASBOR RIWAYAT & LEMBAR HASIL UJIAN              -->
+    <!-- ========================================================= -->
+    <div id="layar-dasbor" class="hidden">
+        <!-- Header Profil Siswa -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="logosmp.jpg" alt="Logo SMP" class="w-10 h-10 rounded-full object-contain border border-slate-200 shrink-0">
+                    <div class="min-w-0">
+                        <h2 id="lblNamaSiswa" class="text-sm sm:text-base font-black text-slate-900 truncate">-</h2>
+                        <p id="lblMetaSiswa" class="text-[11px] font-bold text-blue-800 truncate">NIS: - • Kelas: -</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="muatRiwayatUjianSiswa(true)" title="Muat ulang data terbaru"
+                        class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-800 border border-slate-200 flex items-center justify-center transition font-bold text-sm">
+                        🔄
+                    </button>
+                    <button onclick="keluarPortal()"
+                        class="bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 px-3.5 py-2 rounded-xl font-extrabold text-xs transition">
+                        Keluar
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-6">
+            <!-- PANEL A: DAFTAR UJIAN YANG SUDAH DIRILIS -->
+            <section id="panel-daftar-ujian">
+                <div class="mb-4">
+                    <h3 class="text-lg font-black text-slate-900">Riwayat Ujian Anda</h3>
+                    <p class="text-xs text-slate-500">Pilih salah satu sesi ujian di bawah ini untuk melihat rincian nilai.</p>
+                </div>
+
+                <div id="wadahDaftarSesi" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </section>
+
+            <!-- PANEL B: DETAIL LEMBAR HASIL & PEMBAHASAN -->
+            <section id="panel-lembar-hasil" class="hidden space-y-5">
+                <button onclick="kembaliKeDaftarUjian()"
+                    class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2 rounded-xl font-extrabold text-xs shadow-2xs transition">
+                    ← Kembali ke Daftar Ujian
+                </button>
+
+                <!-- Kartu Ringkasan Nilai -->
+                <div class="bg-gradient-to-br from-[#1e3a8a] to-slate-900 text-white rounded-3xl p-5 sm:p-7 shadow-xl border border-blue-900">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2 mb-2">
+                                <span id="detKodeSesi" class="bg-white/15 border border-white/20 text-white text-[11px] font-black px-2.5 py-0.5 rounded-lg uppercase">-</span>
+                                <span id="detBadgeModeRilis" class="bg-pink-500/30 border border-pink-300/40 text-pink-100 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">-</span>
+                            </div>
+                            <h3 id="detJudulPaket" class="text-xl sm:text-2xl font-black tracking-tight">-</h3>
+                            <p id="detIdentitasPeserta" class="text-xs text-blue-200 mt-1">-</p>
+                        </div>
+
+                        <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl px-5 py-3.5 text-center sm:min-w-[155px]">
+                            <p class="text-[10px] font-extrabold uppercase tracking-widest text-pink-200">Nilai Akhir</p>
+                            <p id="detNilaiAkhir" class="text-4xl font-black text-white mt-0.5">0</p>
+                            <p id="detCatatanSkor" class="text-[10px] text-blue-200 mt-1">-</p>
+                        </div>
+                    </div>
+
+                    <!-- Statistik Butir (Hanya muncul jika kunci dirilis) -->
+                    <div id="boxStatistikKunci" class="grid grid-cols-4 gap-2 sm:gap-3 mt-5 pt-5 border-t border-white/15 text-center">
+                        <div class="bg-white/10 rounded-2xl p-2.5">
+                            <p class="text-[10px] text-blue-200 font-bold uppercase">Total Soal</p>
+                            <p id="statTotalSoal" class="text-lg font-black mt-0.5">0</p>
+                        </div>
+                        <div class="bg-emerald-500/20 border border-emerald-400/30 rounded-2xl p-2.5">
+                            <p class="text-[10px] text-emerald-200 font-bold uppercase">Benar</p>
+                            <p id="statBenar" class="text-lg font-black text-emerald-300 mt-0.5">0</p>
+                        </div>
+                        <div class="bg-amber-500/20 border border-amber-400/30 rounded-2xl p-2.5">
+                            <p class="text-[10px] text-amber-200 font-bold uppercase">Sebagian</p>
+                            <p id="statParsial" class="text-lg font-black text-amber-300 mt-0.5">0</p>
+                        </div>
+                        <div class="bg-rose-500/20 border border-rose-400/30 rounded-2xl p-2.5">
+                            <p class="text-[10px] text-rose-200 font-bold uppercase">Salah</p>
+                            <p id="statSalah" class="text-lg font-black text-rose-300 mt-0.5">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pemberitahuan Jika Mode NILAI_SAJA -->
+                <div id="bannerKunciBelumDirilis" class="hidden bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+                    <span class="text-xl">🔒</span>
+                    <div>
+                        <p class="text-xs font-black text-amber-900">Kunci Jawaban & Pembahasan Belum Dibuka</p>
+                        <p class="text-xs text-amber-800/90 mt-0.5 leading-relaxed">
+                            Guru baru merilis <b>Nilai Akhir</b> untuk sesi ini. Anda tetap dapat melihat kembali soal dan jawaban yang Anda kirimkan di bawah ini.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Filter Butir Soal (Hanya muncul jika mode NILAI_DAN_KUNCI) -->
+                <div id="barFilterButir" class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs">
+                    <button onclick="setFilterButir('SEMUA')" id="flt-SEMUA" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1e3a8a] text-white transition">Semua Soal</button>
+                    <button onclick="setFilterButir('BENAR')" id="flt-BENAR" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">✅ Benar</button>
+                    <button onclick="setFilterButir('PARSIAL')" id="flt-PARSIAL" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">🟡 Sebagian / Essay</button>
+                    <button onclick="setFilterButir('SALAH')" id="flt-SALAH" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">❌ Salah</button>
+                </div>
+
+                <!-- Daftar Rincian Soal & Jawaban -->
+                <div id="wadahButirHasil" class="space-y-4"></div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBy9ulgJUas0DdAmt1EzIG8O_kOad6ANXo",
+            authDomain: "assessment-pintar.firebaseapp.com",
+            projectId: "assessment-pintar",
+            storageBucket: "assessment-pintar.firebasestorage.app",
+            messagingSenderId: "364576722374",
+            appId: "1:364576722374:web:165d1f61733ed6891cb6c7"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        const SESSION_KEY_SISWA = "portal_hasil_siswa_aktif_v3";
+        const CACHE_PREFIX_SOAL = "portal_hasil_soal_v3_";
+        const CACHE_PREFIX_KUNCI = "portal_hasil_kunci_v3_";
+
+        let profilSiswaAktif = null;
+        let daftarUjianDirilis = [];
+        let hasilEvaluasiSaatIni = [];
+        let modeRilisSaatIni = 'NILAI_SAJA';
+        let filterButirAktif = 'SEMUA';
+
+        function escapeHtml(str) {
+            return (str ?? '').toString()
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Bersihkan karakter kontrol & karakter tak terlihat penyebab box NO GLYPH
+        function bersihkanKarakterAneh(teks) {
+            return (teks ?? '').toString()
+                .replace(/[\u200B-\u200D\u202A-\u202E\u2066-\u2069\uFEFF\uFFFC\u00AD\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+                .replace(/\u0640{2,}/g, 'ـ') // Normalisasi tatweel/kashida berlebih menjadi 1 karakter normal
+                .normalize('NFC');
+        }
+
+        function mengandungTeksArab(teks) {
+            return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test((teks || '').toString());
+        }
+
+        function formatKontenSoal(teksRaw) {
+            const bersih = bersihkanKarakterAneh(teksRaw).trim();
+            if (!bersih) return '-';
+
+            const adaHtml = /<[a-z][\s\S]*>/i.test(bersih);
+            const adaArab = mengandungTeksArab(bersih);
+
+            if (adaHtml) {
+                return `<div class="konten-soal-html ${adaArab ? 'font-arab' : ''}" ${adaArab ? 'dir="rtl"' : ''}>${bersih}</div>`;
+            }
+
+            if (adaArab) {
+                return `<div class="font-arab whitespace-pre-line" dir="rtl">${escapeHtml(bersih)}</div>`;
+            }
+
+            return `<div class="whitespace-pre-line">${escapeHtml(bersih)}</div>`;
+        }
+
+        // Ambil teks pilihan ganda dari berbagai kemungkinan struktur field JSON soal
+        function ambilTeksOpsi(soal, hurufRaw) {
+            const h = (hurufRaw || '').toString().trim().toUpperCase();
+            if (!h) return '';
+            const hKecil = h.toLowerCase();
+
+            let teksOpsi = '';
+            if (soal.opsi && typeof soal.opsi === 'object') {
+                teksOpsi = soal.opsi[h] || soal.opsi[hKecil] || '';
+            }
+            if (!teksOpsi && soal.pilihan && typeof soal.pilihan === 'object') {
+                teksOpsi = soal.pilihan[h] || soal.pilihan[hKecil] || '';
+            }
+            if (!teksOpsi) {
+                teksOpsi = soal[`opsi_${hKecil}`] || soal[`opsi_${h}`] || soal[`pilihan_${hKecil}`] || soal[hKecil] || soal[h] || '';
+            }
+
+            const bersih = bersihkanKarakterAneh(teksOpsi).trim();
+            return bersih ? `${h}. ${bersih}` : h;
+        }
+
+        // Ambil URL gambar soal dari berbagai kemungkinan nama properti JSON
+        function ambilUrlGambarSoal(soal) {
+            const raw = soal.gambar || soal.url_gambar || soal.image || soal.img || soal.media_gambar || '';
+            return (raw || '').toString().trim();
+        }
+
+        function renderMathPadaElemen(el) {
+            if (window.renderMathInElement && el) {
+                try {
+                    renderMathInElement(el, {
+                        delimiters: [
+                            { left: "$$", right: "$$", display: true },
+                            { left: "$", right: "$", display: false }
+                        ],
+                        throwOnError: false
+                    });
+                } catch (e) {}
+            }
+        }
+
+        function parseFirestoreDate(ts) {
+            if (!ts) return null;
+            if (typeof ts.toDate === 'function') return ts.toDate();
+            if (ts.seconds) return new Date(ts.seconds * 1000);
+            const d = new Date(ts);
+            return isNaN(d.getTime()) ? null : d;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const saved = sessionStorage.getItem(SESSION_KEY_SISWA);
+                if (saved) {
+                    profilSiswaAktif = JSON.parse(saved);
+                    if (profilSiswaAktif && profilSiswaAktif.nis) {
+                        tampilkanDasborSiswa();
+                    }
+                }
+            } catch (e) {}
+        });
+
+        async function prosesLoginSiswa(e) {
+            e.preventDefault();
+            const nis = document.getElementById('inpNisSiswa').value.trim();
+            if (!nis) return;
+
+            const btn = document.getElementById('btnMasukPortal');
+            btn.disabled = true;
+            btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Memeriksa NIS...`;
+
+            try {
+                const docSiswa = await db.collection("data_siswa").doc(nis).get();
+                if (!docSiswa.exists) {
+                    Swal.fire('NIS Tidak Ditemukan', 'Pastikan Nomor Induk Siswa (NIS) yang Anda masukkan sudah benar.', 'error');
+                    return;
+                }
+
+                const data = docSiswa.data();
+                profilSiswaAktif = {
+                    nis: docSiswa.id,
+                    nama: data.nama || 'Siswa',
+                    kelas: data.kelas || '-'
+                };
+
+                try { sessionStorage.setItem(SESSION_KEY_SISWA, JSON.stringify(profilSiswaAktif)); } catch (err) {}
+                tampilkanDasborSiswa();
+            } catch (err) {
+                Swal.fire('Gagal Masuk', err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `🔍 Lihat Hasil Ujian Saya`;
+            }
+        }
+
+        function keluarPortal() {
+            profilSiswaAktif = null;
+            daftarUjianDirilis = [];
+            try { sessionStorage.removeItem(SESSION_KEY_SISWA); } catch (e) {}
+            document.getElementById('layar-dasbor').classList.add('hidden');
+            document.getElementById('layar-login').classList.remove('hidden');
+            document.getElementById('inpNisSiswa').value = '';
+        }
+
+        function tampilkanDasborSiswa() {
+            document.getElementById('layar-login').classList.add('hidden');
+            document.getElementById('layar-dasbor').classList.remove('hidden');
+            document.getElementById('lblNamaSiswa').innerText = profilSiswaAktif.nama;
+            document.getElementById('lblMetaSiswa').innerText = `NIS: ${profilSiswaAktif.nis} • Kelas: ${profilSiswaAktif.kelas}`;
+            muatRiwayatUjianSiswa(false);
+        }
+
+        async function muatRiwayatUjianSiswa(tampilkanToast = false) {
+            const wadah = document.getElementById('wadahDaftarSesi');
+            wadah.innerHTML = `
+            <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-slate-200">
+                <div class="w-8 h-8 border-4 border-[#1e3a8a] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                <p class="text-xs font-bold text-slate-500">Memeriksa daftar ujian yang telah dirilis guru...</p>
+            </div>`;
+
+            try {
+                const snapLog = await db.collection("log_sesi_ujian")
+                    .where("nis", "==", profilSiswaAktif.nis)
+                    .get();
+
+                const semuaLog = [];
+                snapLog.forEach(doc => semuaLog.push({ docId: doc.id, ...doc.data() }));
+
+                if (semuaLog.length === 0) {
+                    wadah.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-slate-200">
+                        <p class="text-3xl mb-2">📭</p>
+                        <p class="text-sm font-black text-slate-800">Belum Ada Riwayat Ujian</p>
+                        <p class="text-xs text-slate-500 mt-1">Anda belum tercatat mengikuti sesi ujian apa pun.</p>
+                    </div>`;
+                    return;
+                }
+
+                const unikIdUjian = [...new Set(semuaLog.map(l => l.id_ujian).filter(Boolean))];
+                const mapPengaturan = {};
+                await Promise.all(unikIdUjian.map(async idUjian => {
+                    try {
+                        const docSet = await db.collection("pengaturan_ujian").doc(idUjian).get();
+                        if (docSet.exists) mapPengaturan[idUjian] = docSet.data();
+                    } catch (e) {}
+                }));
+
+                daftarUjianDirilis = [];
+                semuaLog.forEach(log => {
+                    const cfg = mapPengaturan[log.id_ujian] || {};
+                    const modeRilis = cfg.rilis_hasil || 'SEMBUNYIKAN';
+                    if (modeRilis === 'NILAI_SAJA' || modeRilis === 'NILAI_DAN_KUNCI') {
+                        daftarUjianDirilis.push({ log, sesiConfig: cfg, modeRilis });
+                    }
+                });
+
+                daftarUjianDirilis.sort((a, b) => {
+                    const tA = parseFirestoreDate(a.log.waktu_selesai || a.log.waktu_mulai)?.getTime() || 0;
+                    const tB = parseFirestoreDate(b.log.waktu_selesai || b.log.waktu_mulai)?.getTime() || 0;
+                    return tB - tA;
+                });
+
+                renderKartuRiwayatUjian();
+
+                if (tampilkanToast) {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Daftar hasil diperbarui', showConfirmButton: false, timer: 1300 });
+                }
+            } catch (err) {
+                wadah.innerHTML = `
+                <div class="col-span-full bg-rose-50 border border-rose-200 rounded-3xl p-6 text-center text-rose-700 text-xs font-bold">
+                    Gagal memuat data: ${escapeHtml(err.message)}
+                </div>`;
+            }
+        }
+
+        function renderKartuRiwayatUjian() {
+            const wadah = document.getElementById('wadahDaftarSesi');
+            if (daftarUjianDirilis.length === 0) {
+                wadah.innerHTML = `
+                <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-slate-200">
+                    <p class="text-3xl mb-2">⏳</p>
+                    <p class="text-sm font-black text-slate-800">Hasil Ujian Belum Dirilis</p>
+                    <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
+                        Nilai ujian Anda sedang dalam tahap pemeriksaan/rekapitulasi oleh guru. Silakan cek kembali setelah pengumuman rilis nilai.
+                    </p>
+                </div>`;
+                return;
+            }
+
+            let html = '';
+            daftarUjianDirilis.forEach((item, idx) => {
+                const { log, modeRilis } = item;
+                const tglSelesai = parseFirestoreDate(log.waktu_selesai || log.waktu_mulai);
+                const tglTeks = tglSelesai
+                    ? tglSelesai.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                    : '-';
+
+                const badgeRilis = modeRilis === 'NILAI_DAN_KUNCI'
+                    ? `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">🔓 Nilai & Kunci</span>`
+                    : `<span class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">📊 Nilai Saja</span>`;
+
+                html += `
+                <div onclick="bukaLembarHasilUjian(${idx})"
+                    class="group bg-white hover:bg-blue-50/40 border-2 border-slate-200 hover:border-[#1e3a8a] rounded-3xl p-5 cursor-pointer transition-all shadow-2xs hover:shadow-md">
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <span class="bg-blue-900 text-white text-[11px] font-black px-2.5 py-1 rounded-lg uppercase tracking-wide">
+                            ${escapeHtml(log.id_ujian || '-')}
+                        </span>
+                        ${badgeRilis}
+                    </div>
+                    <h4 class="text-base font-black text-slate-900 group-hover:text-[#1e3a8a] transition">
+                        ${escapeHtml(log.paket || 'Paket Ujian')}
+                    </h4>
+                    <p class="text-[11px] text-slate-500 mt-1">Waktu: ${escapeHtml(tglTeks)}</p>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">Status: <b class="text-slate-700">${escapeHtml(log.status || 'SELESAI')}</b></span>
+                        <span class="text-xs font-extrabold text-[#1e3a8a] group-hover:translate-x-0.5 transition">
+                            Lihat Nilai →
+                        </span>
+                    </div>
+                </div>`;
+            });
+
+            wadah.innerHTML = html;
+        }
+
+        function kembaliKeDaftarUjian() {
+            document.getElementById('panel-lembar-hasil').classList.add('hidden');
+            document.getElementById('panel-daftar-ujian').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function ambilSoalDanKunciHematRead(paket) {
+            let daftarSoal = null;
+            let mapKunci = {};
+
+            try {
+                const cacheSoal = sessionStorage.getItem(CACHE_PREFIX_SOAL + paket);
+                if (cacheSoal) daftarSoal = JSON.parse(cacheSoal);
+            } catch (e) {}
+
+            if (!daftarSoal) {
+                const docSoal = await db.collection("bank_paket_soal").doc(paket).get();
+                if (!docSoal.exists) throw new Error(`Paket soal "${paket}" tidak ditemukan di database.`);
+                daftarSoal = JSON.parse(docSoal.data().data_soal || "[]");
+                try { sessionStorage.setItem(CACHE_PREFIX_SOAL + paket, JSON.stringify(daftarSoal)); } catch (e) {}
+            }
+
+            try {
+                const cacheKunci = sessionStorage.getItem(CACHE_PREFIX_KUNCI + paket);
+                if (cacheKunci) mapKunci = JSON.parse(cacheKunci);
+            } catch (e) {}
+
+            if (!mapKunci || Object.keys(mapKunci).length === 0) {
+                const docKunci = await db.collection("bank_paket_kunci").doc(paket).get();
+                if (docKunci.exists) {
+                    mapKunci = JSON.parse(docKunci.data().data_kunci || "{}");
+                    try { sessionStorage.setItem(CACHE_PREFIX_KUNCI + paket, JSON.stringify(mapKunci)); } catch (e) {}
+                }
+            }
+
+            return { daftarSoal, mapKunci };
+        }
+
+        function evaluasiSatuButir(soal, nomorUrut, jwbSiswa, kunciVal, mapSkorEssay, tampilkanKunci) {
+            const tipe = (soal.tipe || 'PG').toUpperCase();
+            let poin = 0;
+            let kategori = 'SALAH';
+            let htmlPerbandingan = '';
+
+            if (tipe === 'PG' || tipe === 'B_S') {
+                const sStr = (jwbSiswa ?? '').toString().trim().toUpperCase();
+                const kStr = (kunciVal ?? '').toString().trim().toUpperCase();
+                if (sStr && sStr === kStr) {
+                    poin = 1;
+                    kategori = 'BENAR';
+                }
+
+                const teksSiswa = sStr ? ambilTeksOpsi(soal, sStr) : '(Tidak dijawab)';
+                const teksKunci = kStr ? ambilTeksOpsi(soal, kStr) : '-';
+
+                if (tampilkanKunci) {
+                    htmlPerbandingan = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                        <div class="p-3.5 rounded-2xl border-2 ${poin === 1 ? 'bg-emerald-50/70 border-emerald-300' : 'bg-rose-50/70 border-rose-300'}">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider ${poin === 1 ? 'text-emerald-800' : 'text-rose-800'} mb-1.5">Jawaban Anda</p>
+                            <div class="text-sm font-bold text-slate-800">${formatKontenSoal(teksSiswa)}</div>
+                        </div>
+                        <div class="p-3.5 rounded-2xl border-2 bg-blue-50/60 border-blue-200">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800 mb-1.5">Kunci Jawaban</p>
+                            <div class="text-sm font-bold text-slate-800">${formatKontenSoal(teksKunci)}</div>
+                        </div>
+                    </div>`;
+                } else {
+                    htmlPerbandingan = `
+                    <div class="mt-4 p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Jawaban yang Anda Kirim</p>
+                        <div class="text-sm font-bold text-slate-800">${formatKontenSoal(teksSiswa)}</div>
+                    </div>`;
+                }
+            }
+            else if (tipe === 'PG_KOMPLEKS') {
+                const kArr = (kunciVal || '').toString().split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+                const jArr = Array.isArray(jwbSiswa)
+                    ? jwbSiswa.map(x => x.toString().trim().toUpperCase()).filter(Boolean)
+                    : (jwbSiswa || '').toString().split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+
+                if (kArr.length > 0 && jArr.length > 0) {
+                    let benar = 0;
+                    jArr.forEach(j => {
+                        if (kArr.includes(j)) benar++;
+                        else benar -= 0.5;
+                    });
+                    poin = Math.max(0, Math.min(1, benar / kArr.length));
+                }
+
+                if (poin >= 0.999) kategori = 'BENAR';
+                else if (poin > 0) kategori = 'PARSIAL';
+
+                const listSiswa = jArr.length > 0 ? jArr.map(h => ambilTeksOpsi(soal, h)).join('\n') : '(Tidak dijawab)';
+                const listKunci = kArr.length > 0 ? kArr.map(h => ambilTeksOpsi(soal, h)).join('\n') : '-';
+
+                if (tampilkanKunci) {
+                    htmlPerbandingan = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                        <div class="p-3.5 rounded-2xl border-2 ${poin >= 0.999 ? 'bg-emerald-50/70 border-emerald-300' : (poin > 0 ? 'bg-amber-50/70 border-amber-300' : 'bg-rose-50/70 border-rose-300')}">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">Pilihan Anda (Skor: ${poin.toFixed(2)})</p>
+                            <div class="text-sm font-bold text-slate-900">${formatKontenSoal(listSiswa)}</div>
+                        </div>
+                        <div class="p-3.5 rounded-2xl border-2 bg-blue-50/60 border-blue-200">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800 mb-1.5">Kunci Jawaban Benar</p>
+                            <div class="text-sm font-bold text-slate-900">${formatKontenSoal(listKunci)}</div>
+                        </div>
+                    </div>`;
+                } else {
+                    htmlPerbandingan = `
+                    <div class="mt-4 p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Pilihan yang Anda Kirim</p>
+                        <div class="text-sm font-bold text-slate-900">${formatKontenSoal(listSiswa)}</div>
+                    </div>`;
+                }
+            }
+            else if (tipe === 'TABEL_B_S' || tipe === 'MENJODOHKAN') {
+                let objSiswa = {};
+                if (typeof jwbSiswa === 'object' && jwbSiswa !== null) {
+                    objSiswa = jwbSiswa;
+                } else if (typeof jwbSiswa === 'string' && jwbSiswa.startsWith('{')) {
+                    try { objSiswa = JSON.parse(jwbSiswa); } catch (e) {}
+                }
+
+                let pasanganKunci = [];
+                if (typeof kunciVal === 'object' && kunciVal !== null) {
+                    pasanganKunci = Object.entries(kunciVal).map(([k, v]) => [k.toString().trim().toUpperCase(), v.toString().trim().toUpperCase()]);
+                } else {
+                    pasanganKunci = (kunciVal || '').toString().split(',').map(x => x.trim()).filter(Boolean).map(p => {
+                        const [k, v] = p.split(':').map(s => (s || '').trim().toUpperCase());
+                        return [k, v];
+                    });
+                }
+
+                if (pasanganKunci.length > 0 && typeof jwbSiswa === 'object' && jwbSiswa !== null) {
+                    let cocok = 0;
+                    pasanganKunci.forEach(([k, v]) => {
+                        const jItem = (objSiswa[k] ?? objSiswa[k.toLowerCase()] ?? '').toString().trim().toUpperCase();
+                        if (jItem === v) cocok++;
+                    });
+                    poin = cocok / pasanganKunci.length;
+                }
+
+                if (poin >= 0.999) kategori = 'BENAR';
+                else if (poin > 0) kategori = 'PARSIAL';
+
+                const ringkasSiswa = Object.keys(objSiswa).length > 0
+                    ? Object.entries(objSiswa).map(([k, v]) => `${k}: ${v}`).join(' • ')
+                    : '(Tidak dijawab)';
+                const ringkasKunci = pasanganKunci.length > 0
+                    ? pasanganKunci.map(([k, v]) => `${k}: ${v}`).join(' • ')
+                    : '-';
+
+                if (tampilkanKunci) {
+                    htmlPerbandingan = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                        <div class="p-3.5 rounded-2xl border-2 ${poin >= 0.999 ? 'bg-emerald-50/70 border-emerald-300' : (poin > 0 ? 'bg-amber-50/70 border-amber-300' : 'bg-rose-50/70 border-rose-300')}">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-1">Pasangan Jawaban Anda (Skor: ${poin.toFixed(2)})</p>
+                            <p class="text-xs font-bold text-slate-800">${escapeHtml(ringkasSiswa)}</p>
+                        </div>
+                        <div class="p-3.5 rounded-2xl border-2 bg-blue-50/60 border-blue-200">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800 mb-1">Kunci Jawaban</p>
+                            <p class="text-xs font-bold text-slate-800">${escapeHtml(ringkasKunci)}</p>
+                        </div>
+                    </div>`;
+                } else {
+                    htmlPerbandingan = `
+                    <div class="mt-4 p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Jawaban yang Anda Kirim</p>
+                        <p class="text-xs font-bold text-slate-800">${escapeHtml(ringkasSiswa)}</p>
+                    </div>`;
+                }
+            }
+            else if (tipe === 'ESSAY') {
+                const rawSkorGuru = mapSkorEssay ? mapSkorEssay[soal.id_soal] : undefined;
+                const sudahDikoreksi = rawSkorGuru !== undefined && rawSkorGuru !== null && rawSkorGuru !== '';
+                const skor100 = sudahDikoreksi ? Math.max(0, Math.min(100, parseFloat(rawSkorGuru) || 0)) : 0;
+
+                poin = skor100 / 100;
+                if (!sudahDikoreksi) {
+                    kategori = 'PARSIAL';
+                } else if (skor100 >= 100) {
+                    kategori = 'BENAR';
+                } else if (skor100 > 0) {
+                    kategori = 'PARSIAL';
+                } else {
+                    kategori = 'SALAH';
+                }
+
+                const isiSiswa = bersihkanKarakterAneh(jwbSiswa).trim();
+                const isiKunci = bersihkanKarakterAneh(kunciVal).trim();
+
+                const badgeSkorEssay = sudahDikoreksi
+                    ? `<span class="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200">Skor Guru: ${skor100} / 100</span>`
+                    : `<span class="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-950">⏳ Belum Dikoreksi</span>`;
+
+                if (tampilkanKunci) {
+                    htmlPerbandingan = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                        <div class="p-3.5 rounded-2xl border-2 ${sudahDikoreksi ? (skor100 >= 80 ? 'bg-emerald-50/70 border-emerald-300' : (skor100 > 0 ? 'bg-amber-50/60 border-amber-200' : 'bg-rose-50/70 border-rose-300')) : 'bg-amber-50/60 border-amber-200'}">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Jawaban Uraian Anda</p>
+                                ${badgeSkorEssay}
+                            </div>
+                            <div class="text-sm text-slate-800">${isiSiswa ? formatKontenSoal(isiSiswa) : '<span class="italic text-slate-400">Tidak dijawab</span>'}</div>
+                        </div>
+                        <div class="p-3.5 rounded-2xl border-2 bg-blue-50/60 border-blue-200">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800 mb-1.5">Pedoman / Kunci Jawaban</p>
+                            <div class="text-sm text-slate-800">${isiKunci ? formatKontenSoal(isiKunci) : '<span class="italic text-slate-400">Dinilai langsung oleh guru</span>'}</div>
+                        </div>
+                    </div>`;
+                } else {
+                    htmlPerbandingan = `
+                    <div class="mt-4 p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Jawaban Uraian Anda</p>
+                            ${badgeSkorEssay}
+                        </div>
+                        <div class="text-sm text-slate-800">${isiSiswa ? formatKontenSoal(isiSiswa) : '<span class="italic text-slate-400">Tidak dijawab</span>'}</div>
+                    </div>`;
+                }
+
+                return { nomor: nomorUrut, soal, tipe, poin, skorEssay100: skor100, kategori, htmlPerbandingan };
+            }
+
+            return { nomor: nomorUrut, soal, tipe, poin, skorEssay100: 0, kategori, htmlPerbandingan };
+        }
+
+        async function bukaLembarHasilUjian(indexDirilis) {
+            const item = daftarUjianDirilis[indexDirilis];
+            if (!item) return;
+
+            const { log, modeRilis } = item;
+            modeRilisSaatIni = modeRilis;
+            const tampilkanKunci = (modeRilis === 'NILAI_DAN_KUNCI');
+
+            Swal.fire({ title: 'Menyusun Lembar Hasil Ujian...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+            try {
+                const { daftarSoal, mapKunci } = await ambilSoalDanKunciHematRead(log.paket);
+
+                let jawabanSiswa = {};
+                if (log.jawaban) {
+                    try { jawabanSiswa = JSON.parse(log.jawaban); } catch (e) {}
+                }
+
+                let mapSkorEssay = {};
+                if (log.skor_essay) {
+                    try {
+                        mapSkorEssay = typeof log.skor_essay === 'string'
+                            ? JSON.parse(log.skor_essay)
+                            : log.skor_essay;
+                    } catch (e) {}
+                }
+
+                hasilEvaluasiSaatIni = daftarSoal.map((soal, idx) => {
+                    return evaluasiSatuButir(soal, idx + 1, jawabanSiswa[soal.id_soal], mapKunci[soal.id_soal], mapSkorEssay, tampilkanKunci);
+                });
+
+                const totalSoal = hasilEvaluasiSaatIni.length;
+                const butirObjektif = hasilEvaluasiSaatIni.filter(x => x.tipe !== 'ESSAY');
+                const butirEssay = hasilEvaluasiSaatIni.filter(x => x.tipe === 'ESSAY');
+
+                const poinObj = butirObjektif.reduce((acc, x) => acc + x.poin, 0);
+                const nilaiObjektif = butirObjektif.length > 0 ? (poinObj / butirObjektif.length) * 100 : 0;
+
+                let nilaiAkhir = nilaiObjektif;
+                let catatanSkor = `${butirObjektif.length} Soal Objektif`;
+
+                if (butirEssay.length > 0) {
+                    const totalSkorEssay100 = butirEssay.reduce((acc, x) => acc + (x.skorEssay100 || 0), 0);
+                    const nilaiEssay = totalSkorEssay100 / butirEssay.length;
+                    nilaiAkhir = (nilaiObjektif * 0.7) + (nilaiEssay * 0.3);
+                    catatanSkor = `Obj (70%): ${nilaiObjektif.toFixed(1)} • Essay (30%): ${nilaiEssay.toFixed(1)}`;
+                }
+
+                nilaiAkhir = Math.round(nilaiAkhir * 10) / 10;
+
+                const jmlBenar = hasilEvaluasiSaatIni.filter(x => x.kategori === 'BENAR').length;
+                const jmlParsial = hasilEvaluasiSaatIni.filter(x => x.kategori === 'PARSIAL').length;
+                const jmlSalah = hasilEvaluasiSaatIni.filter(x => x.kategori === 'SALAH').length;
+
+                document.getElementById('detKodeSesi').innerText = log.id_ujian || '-';
+                document.getElementById('detBadgeModeRilis').innerText = tampilkanKunci ? '🔓 Nilai & Kunci Dirilis' : '📊 Nilai Akhir Dirilis';
+                document.getElementById('detJudulPaket').innerText = log.paket || '-';
+                document.getElementById('detIdentitasPeserta').innerText = `${profilSiswaAktif.nama} • NIS: ${profilSiswaAktif.nis} • Kelas: ${profilSiswaAktif.kelas}`;
+                document.getElementById('detNilaiAkhir').innerText = nilaiAkhir;
+                document.getElementById('detCatatanSkor').innerText = catatanSkor;
+
+                document.getElementById('boxStatistikKunci').classList.toggle('hidden', !tampilkanKunci);
+                document.getElementById('barFilterButir').classList.toggle('hidden', !tampilkanKunci);
+                document.getElementById('bannerKunciBelumDirilis').classList.toggle('hidden', tampilkanKunci);
+
+                if (tampilkanKunci) {
+                    document.getElementById('statTotalSoal').innerText = totalSoal;
+                    document.getElementById('statBenar').innerText = jmlBenar;
+                    document.getElementById('statParsial').innerText = jmlParsial;
+                    document.getElementById('statSalah').innerText = jmlSalah;
+                }
+
+                document.getElementById('panel-daftar-ujian').classList.add('hidden');
+                document.getElementById('panel-lembar-hasil').classList.remove('hidden');
+
+                setFilterButir('SEMUA');
+                Swal.close();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            } catch (err) {
+                Swal.fire('Tidak Dapat Membuka Hasil', err.message, 'error');
+            }
+        }
+
+        function setFilterButir(kategori) {
+            filterButirAktif = kategori;
+            ['SEMUA', 'BENAR', 'PARSIAL', 'SALAH'].forEach(k => {
+                const btn = document.getElementById(`flt-${k}`);
+                if (!btn) return;
+                btn.className = (k === kategori)
+                    ? "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1e3a8a] text-white transition"
+                    : "px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition";
+            });
+            renderDaftarButirHasil();
+        }
+
+        function renderDaftarButirHasil() {
+            const wadah = document.getElementById('wadahButirHasil');
+            const tampilkanKunci = (modeRilisSaatIni === 'NILAI_DAN_KUNCI');
+
+            const daftarTampil = (!tampilkanKunci || filterButirAktif === 'SEMUA')
+                ? hasilEvaluasiSaatIni
+                : hasilEvaluasiSaatIni.filter(x => x.kategori === filterButirAktif);
+
+            if (daftarTampil.length === 0) {
+                wadah.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-slate-200 text-xs font-bold text-slate-400">Tidak ada butir soal pada kategori filter ini.</div>`;
+                return;
+            }
+
+            let html = '';
+            daftarTampil.forEach(item => {
+                let badgeStatus = '';
+                if (tampilkanKunci) {
+                    if (item.kategori === 'BENAR') {
+                        badgeStatus = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold px-2.5 py-1 rounded-full">✅ Benar</span>`;
+                    } else if (item.kategori === 'PARSIAL') {
+                        badgeStatus = `<span class="bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-extrabold px-2.5 py-1 rounded-full">🟡 ${item.tipe === 'ESSAY' ? 'Uraian' : 'Sebagian'}</span>`;
+                    } else {
+                        badgeStatus = `<span class="bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-extrabold px-2.5 py-1 rounded-full">❌ Salah</span>`;
+                    }
+                } else {
+                    badgeStatus = `<span class="bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold px-2.5 py-1 rounded-full">${escapeHtml(item.tipe)}</span>`;
+                }
+
+                const urlGambar = ambilUrlGambarSoal(item.soal);
+                const imgSoal = urlGambar
+                    ? `<img src="${escapeHtml(urlGambar)}" alt="Gambar Soal" class="max-h-60 rounded-2xl border border-slate-200 my-3 object-contain">`
+                    : '';
+
+                html += `
+                <article class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs">
+                    <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-blue-900 text-white font-black text-xs flex items-center justify-center">
+                                ${item.nomor}
+                            </span>
+                            <span class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">${escapeHtml(item.tipe)}</span>
+                        </div>
+                        ${badgeStatus}
+                    </div>
+
+                    <div class="text-sm sm:text-[15px] text-slate-800 leading-relaxed">
+                        ${formatKontenSoal(item.soal.pertanyaan)}
+                    </div>
+                    ${imgSoal}
+                    ${item.htmlPerbandingan}
+                </article>`;
+            });
+
+            wadah.innerHTML = html;
+            renderMathPadaElemen(wadah);
+        }
+    </script>
+</body>
+</html>
